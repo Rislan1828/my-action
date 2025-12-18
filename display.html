@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+    <meta charset="UTF-8">
+    <title>KING SPORTS DISPLAY - FINAL FIX</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@900&family=Rajdhani:wght@700&display=swap');
+        body { background: transparent; color: white; font-family: 'Rajdhani', sans-serif; overflow: hidden; }
+        .card { 
+            width: 1000px; height: 500px; background: rgba(13, 17, 23, 0.98); 
+            border-left: 15px solid #dc2626; margin: 100px auto; padding: 40px; 
+            display: flex; border-radius: 30px; border: 2px solid #30363d;
+            box-shadow: 0 0 80px rgba(0,0,0,1);
+        }
+    </style>
+</head>
+<body>
+    <div id="player-card" class="hidden">
+        <div class="card animate__animated animate__fadeIn">
+            <img id="p-img" class="w-96 h-96 object-cover border-4 border-red-600 rounded-2xl shadow-2xl">
+            <div class="ml-12 flex-1">
+                <h1 id="p-name" class="text-7xl font-black uppercase italic mb-2 tracking-tighter"></h1>
+                <p id="p-cat" class="text-3xl text-red-500 font-bold mb-8 italic uppercase"></p>
+                <div class="bg-black/60 p-8 rounded-3xl border-b-8 border-red-600">
+                    <p class="text-sm uppercase text-gray-400 tracking-widest mb-1">Live Bidding Price</p>
+                    <h1 id="p-price" style="font-family: 'Orbitron';" class="text-8xl font-black text-white">₹0</h1>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="no-auction" class="text-center mt-32 text-gray-500 text-4xl font-bold uppercase italic opacity-50">
+        Waiting for Auction Start...
+    </div>
+
+    <script>
+        function updateDisplay() {
+            // எல்லா விதமான சேமிப்புப் பெயர்களையும் செக் செய்கிறது
+            const dbRaw = localStorage.getItem('KING_AUCTION_DATA') || localStorage.getItem('KING_V18_DB') || localStorage.getItem('KING_PRO_DATA');
+            const activeId = localStorage.getItem('CURRENT_ACTIVE_ID');
+            const livePrice = localStorage.getItem('LIVE_BID_PRICE');
+
+            if (activeId && dbRaw) {
+                const db = JSON.parse(dbRaw);
+                const player = db.players.find(p => p.id == activeId);
+                
+                if (player) {
+                    document.getElementById('player-card').classList.remove('hidden');
+                    document.getElementById('no-auction').classList.add('hidden');
+                    document.getElementById('p-img').src = player.photo;
+                    document.getElementById('p-name').innerText = player.name;
+                    document.getElementById('p-cat').innerText = player.cat;
+                    document.getElementById('p-price').innerText = "₹" + Number(livePrice || 0).toLocaleString();
+                }
+            } else {
+                document.getElementById('player-card').classList.add('hidden');
+                document.getElementById('no-auction').classList.remove('hidden');
+            }
+        }
+
+        // 0.3 விநாடிக்கு ஒருமுறை மிக வேகமாக அப்டேட் ஆகும்
+        setInterval(updateDisplay, 300);
+    </script>
+</body>
+</html>

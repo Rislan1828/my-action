@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+    <meta charset="UTF-8">
+    <title>KING SPORTS - V18 FINAL FIX</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Rajdhani:wght@600;700&display=swap');
+        body { font-family: 'Rajdhani', sans-serif; background: #010409; color: #e2e8f0; }
+        .glass { background: #0d1117; border: 1px solid #30363d; border-radius: 12px; }
+        input, select { background: #161b22; border: 1px solid #30363d; color: white; padding: 10px; border-radius: 6px; width: 100%; }
+        .btn-red { background: #dc2626; color: white; font-weight: 800; padding: 10px 20px; border-radius: 8px; cursor: pointer; }
+        .nav-item { padding: 12px; cursor: pointer; border-radius: 8px; margin-bottom: 5px; background: #161b22; font-weight: bold; }
+        .nav-active { background: #dc2626; }
+    </style>
+</head>
+<body onload="initApp()">
+
+    <div id="main-ui" class="flex h-screen">
+        <aside class="w-64 bg-[#0d1117] p-4 border-r border-[#30363d]">
+            <h2 class="text-red-500 font-bold text-center mb-8 uppercase italic">KING SPORTS</h2>
+            <nav>
+                <div class="nav-item nav-active" onclick="showTab('info')">INFO & SETTINGS</div>
+                <div class="nav-item" onclick="showTab('play')">ADD PLAYERS</div>
+                <div class="nav-item" onclick="showTab('team')">ADD TEAMS</div>
+                <div class="nav-item" onclick="showTab('auc')">LIVE AUCTION</div>
+            </nav>
+        </aside>
+
+        <main class="flex-1 p-8 overflow-y-auto">
+            <section id="tab-info">
+                <div class="glass p-6 mb-6">
+                    <h2 class="text-red-500 font-bold mb-4 uppercase">Master Setup</h2>
+                    <div class="grid grid-cols-2 gap-4">
+                        <input type="text" id="m-name" placeholder="Auction Name">
+                        <input type="number" id="m-purse" placeholder="Initial Budget">
+                    </div>
+                    <button onclick="saveMaster()" class="btn-red mt-4 w-full">SAVE SETTINGS</button>
+                </div>
+                <div class="glass p-6">
+                    <h2 class="text-red-500 font-bold mb-4 uppercase">Categories</h2>
+                    <div class="grid grid-cols-3 gap-4 mb-4">
+                        <input type="text" id="c-name" placeholder="Name">
+                        <input type="number" id="c-base" placeholder="Base Price">
+                        <button onclick="saveCat()" class="btn-red">ADD</button>
+                    </div>
+                    <div id="cat-list" class="text-xs"></div>
+                </div>
+            </section>
+
+            <section id="tab-play" class="hidden">
+                <div class="glass p-6">
+                    <div class="grid grid-cols-3 gap-4">
+                        <input type="number" id="p-id" placeholder="Unique ID">
+                        <input type="text" id="p-name" placeholder="Player Name">
+                        <select id="p-cat-list"></select>
+                        <input type="file" onchange="startCrop(event)">
+                    </div>
+                    <div id="crop-box" class="hidden mt-4 text-center">
+                        <img id="crop-img" class="w-48 h-48 mx-auto mb-4">
+                        <button onclick="savePlayer()" class="btn-red">SAVE PLAYER DATA</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="tab-team" class="hidden">
+                <div class="glass p-6">
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <input type="text" id="t-name" placeholder="Team Name">
+                        <input type="file" id="t-logo">
+                    </div>
+                    <button onclick="saveTeam()" class="btn-red w-full">REGISTER TEAM</button>
+                </div>
+            </section>
+
+            <section id="tab-auc" class="hidden">
+                <div class="flex gap-4 mb-6">
+                    <input type="number" id="srch-id" placeholder="Enter ID (e.g. 1)" class="flex-1">
+                    <button onclick="loadPlayer()" class="btn-red px-10">START</button>
+                </div>
+
+                <div id="auc-box" class="hidden glass p-10 text-center border-2 border-gray-800">
+                    <img id="auc-p-img" class="w-48 h-48 mx-auto rounded shadow-2xl mb-4 border-2 border-red-600">
+                    <h2 id="auc-p-name" class="text-5xl font-bold uppercase mb-2"></h2>
+                    <h1 id="auc-p-price" class="text-7xl font-black text-red-500 mb-6"></h1>
+                    
+                    <button onclick="doBid()" class="btn-red text-3xl py-6 px-24 mb-6">+ BID</button>
+                    
+                    <div class="flex gap-2 justify-center">
+                        <select id="team-sel" class="w-64 text-center font-bold"></select>
+                        <button onclick="finalize('SOLD')" class="bg-green-600 px-10 rounded font-bold">SOLD</button>
+                        <button onclick="finalize('UNSOLD')" class="bg-gray-700 px-6 rounded text-xs uppercase">Unsold</button>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        let db = JSON.parse(localStorage.getItem('KING_V18_DB')) || { master:{}, categories:[], players:[], teams:[] };
+        let cropper, activeP, livePrice = 0;
+
+        function initApp() { render(); }
+
+        function showTab(id) {
+            document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
+            document.getElementById('tab-'+id).classList.remove('hidden');
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('nav-active'));
+            event.currentTarget.classList.add('nav-active');
+        }
+
+        function sync() {
+            localStorage.setItem('KING_AUCTION_DATA', JSON.stringify(db));
+            render();
+        }
+
+        function saveMaster() {
+            db.master.name = document.getElementById('m-name').value;
+            db.master.purse = Number(document.getElementById('m-purse').value);
+            sync(); alert("SAVED!");
+        }
+
+        function saveCat() {
+            db.categories.push({ name:document.getElementById('c-name').value, base:Number(document.getElementById('c-base').value) });
+            sync();
+        }
+
+        function startCrop(e) {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                document.getElementById('crop-box').classList.remove('hidden');
+                document.getElementById('crop-img').src = ev.target.result;
+                if(cropper) cropper.destroy();
+                cropper = new Cropper(document.getElementById('crop-img'), {aspectRatio:1});
+            };
+            reader.readAsDataURL(e.target.files[0]);
+        }
+
+        function savePlayer() {
+            const photo = cropper.getCroppedCanvas().toDataURL();
+            db.players.push({
+                id: document.getElementById('p-id').value,
+                name: document.getElementById('p-name').value,
+                cat: document.getElementById('p-cat-list').value,
+                photo: photo, status: 'OPEN', price: 0
+            });
+            document.getElementById('crop-box').classList.add('hidden');
+            sync(); alert("PLAYER ADDED!");
+        }
+
+        function saveTeam() {
+            const f = document.getElementById('t-logo').files[0];
+            const r = new FileReader();
+            r.onload = (e) => {
+                db.teams.push({ name: document.getElementById('t-name').value, logo: e.target.result, bal: db.master.purse });
+                sync(); alert("TEAM REGISTERED!");
+            };
+            r.readAsDataURL(f);
+        }
+
+        // --- FIXED AUCTION LOGIC FOR DISPLAY.HTML ---
+        function loadPlayer() {
+            const sid = document.getElementById('srch-id').value;
+            activeP = db.players.find(p => p.id == sid && p.status === 'OPEN');
+            if(!activeP) return alert("PLAYER NOT FOUND!");
+
+            // Send to OBS Display
+            localStorage.setItem('CURRENT_ACTIVE_ID', sid); 
+            
+            const cat = db.categories.find(c => c.name === activeP.cat);
+            livePrice = cat ? cat.base : 0;
+            localStorage.setItem('LIVE_BID_PRICE', livePrice);
+
+            document.getElementById('auc-box').classList.remove('hidden');
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('auc-p-img').src = activeP.photo;
+            document.getElementById('auc-p-name').innerText = activeP.name;
+            document.getElementById('auc-p-price').innerText = "₹" + livePrice.toLocaleString();
+            localStorage.setItem('LIVE_BID_PRICE', livePrice);
+        }
+
+        function doBid() {
+            livePrice += 2000;
+            updateUI();
+        }
+
+        function finalize(status) {
+            if(status === 'SOLD') {
+                const team = db.teams.find(t => t.name === document.getElementById('team-sel').value);
+                team.bal -= livePrice;
+                activeP.team = team.name;
+                activeP.price = livePrice;
+            }
+            activeP.status = status;
+            
+            // Wait for display, then clear
+            setTimeout(() => {
+                localStorage.removeItem('CURRENT_ACTIVE_ID');
+                localStorage.removeItem('LIVE_BID_PRICE');
+            }, 3000);
+
+            document.getElementById('auc-box').classList.add('hidden');
+            sync();
+        }
+
+        function render() {
+            document.getElementById('p-cat-list').innerHTML = db.categories.map(c => `<option>${c.name}</option>`).join('');
+            document.getElementById('team-sel').innerHTML = db.teams.map(t => `<option>${t.name}</option>`).join('');
+            document.getElementById('cat-list').innerHTML = db.categories.map(c => `<p>${c.name} - ₹${c.base}</p>`).join('');
+        }
+    </script>
+</body>
+</html>
